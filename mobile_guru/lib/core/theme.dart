@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Palet warna selaras SmartSchool AI: Putih, Slate Netral, Biru Navy tunggal,
 /// serta aksen merah tipis khusus status Alfa dan peringatan galat.

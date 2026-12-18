@@ -155,30 +155,48 @@ Dokumentasi interaktif Swagger tersedia otomatis di `http://localhost:8000/docs`
 
 ### Prasyarat
 - **Git**
-- **Docker & Docker Compose** *(direkomendasikan untuk PostgreSQL + WAHA + Backend)*
+- **Docker Desktop** dengan Docker Compose v2 *(untuk PostgreSQL + WAHA + Backend + Web Admin)*
 - **Python 3.10+** & **[`uv`](https://docs.astral.sh/uv/)** *(jika menjalankan backend secara lokal)*
 - **Node.js 20+** & **npm** *(untuk Web Admin Next.js)*
-- **Flutter SDK 3.x** & Android Studio / Emulator / HP Android *(untuk Mobile App Guru)*
+- **Flutter SDK** sesuai `mobile_guru/pubspec.yaml`, Android Studio dengan Android SDK Command-line Tools, dan emulator/perangkat Android *(untuk Mobile App Guru)*
 
 ### 1. Clone Repositori & Siapkan Environment
 ```bash
 git clone https://github.com/nuby911/absen-ai-bot.git
 cd absen-ai-bot
+```
+
+Buat `.env` dari template hanya jika file tersebut belum ada:
+```bash
 cp .env.example .env
 ```
-*(Di Windows PowerShell: `Copy-Item .env.example .env`)*
+Di Windows PowerShell:
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+Jangan unggah `.env` ke GitHub; file ini berisi konfigurasi lokal dan dapat berisi rahasia.
 
 ### 2. Jalankan Backend
 
-#### Opsi A — Menggunakan Docker Compose (PostgreSQL 16 + WAHA + FastAPI + Web Admin)
+#### Opsi A — Docker Compose (direkomendasikan)
+Pastikan Docker Desktop sudah berjalan. Jalankan perintah dari folder `absen-ai-bot` yang berisi `docker-compose.yml`:
 ```bash
 docker compose up --build -d
+docker compose ps
 ```
-Layanan yang aktif:
+Tunggu sampai `postgres` dan `backend` berstatus `healthy`. Compose juga menjalankan Web Admin, jadi tidak perlu menjalankan server web lokal secara terpisah.
+
+Layanan:
 - **Backend FastAPI & Swagger Docs:** `http://localhost:8000` / `http://localhost:8000/docs`
 - **Web Dashboard Admin:** `http://localhost:3001`
-- **PostgreSQL 16:** `localhost:5432` (`smart_school_attendance`)
+- **PostgreSQL 16:** `localhost:5432` (`smart_school_attendance`); port host dapat diubah lewat `POSTGRES_HOST_PORT` di `.env` jika `5432` sudah dipakai program lain.
 - **WAHA WhatsApp Gateway:** `http://localhost:3000`
+
+Jika port `5432` sudah dipakai, tambahkan atau ubah baris berikut di `.env`, lalu jalankan ulang Compose:
+```env
+POSTGRES_HOST_PORT=5433
+```
+Secara default backend hanya dapat diakses dari komputer ini (`127.0.0.1`). Untuk menghubungkan HP melalui Wi-Fi lokal, lihat langkah Mobile App di bawah; jangan membuka port backend ke jaringan publik.
 
 #### Opsi B — Menjalankan Backend Secara Lokal (Tanpa Docker)
 - **Mode demo / pengembangan ringan** (memakai `DeterministicFaceEngine` tanpa mengunduh bobot ONNX):
@@ -196,7 +214,7 @@ Layanan yang aktif:
   *(Di PowerShell Windows: `$env:FACE_ENGINE_MODE="insightface"; uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`)*
 
 ### 3. Isi Data Demo (Seeder Idempoten)
-Aman dijalankan berulang kali tanpa menduplikasi data:
+Aman dijalankan berulang kali tanpa menduplikasi data. Pastikan container `backend` sudah sehat, lalu jalankan dari folder root repo:
 ```bash
 # Jika lewat Docker Compose:
 docker compose exec backend python -m app.seed
@@ -216,28 +234,43 @@ uv run python -m app.seed
 | **Guru** | Bapak Dwi Handoko, M.T.I | `dwi.handoko@sekolah.sch.id` | `198711052014021004` | `guru123` | `1234` |
 
 ### 4. Jalankan Web Dashboard Admin (Next.js)
+Jika memakai Docker Compose, Web Admin sudah berjalan di `http://localhost:3001`; langsung buka alamat tersebut dan login menggunakan akun Admin di atas. Jangan jalankan langkah lokal berikut pada port yang sama ketika container `web_admin` aktif.
+
+Untuk pengembangan Web Admin secara lokal, gunakan port `3002` agar tidak bentrok dengan Docker Compose:
 ```bash
 cd web_admin
 cp .env.local.example .env.local
-npm install
-npm run dev -- -p 3001
+npm ci
+npm run dev -- -p 3002
 ```
-> **Catatan:** Menggunakan port `3001` menghindari bentrok dengan WAHA yang memakai port `3000`. Jika WAHA tidak dijalankan, Anda bisa memakai `npm run dev` pada port `3000`.
-
-Buka `http://localhost:3001` lalu masuk dengan akun Admin (`admin@sekolah.sch.id` / `admin123`).
+Buka `http://localhost:3002` lalu masuk dengan akun Admin (`admin@sekolah.sch.id` / `admin123`).
 
 ### 5. Jalankan Mobile App Guru & Kiosk (Flutter)
+Pastikan Android Studio dan Android SDK sudah terpasang, lalu jalankan `flutter doctor` dan selesaikan semua komponen Android yang ditandai belum tersedia. Terima lisensi SDK jika diminta dengan `flutter doctor --android-licenses`.
+Jika belum memiliki emulator, buka **Android Studio > Device Manager > Create Virtual Device**, pilih perangkat (misalnya Pixel 4), pilih/unduh image **Android API 36 Google APIs x86_64**, selesaikan pembuatan, lalu start emulator.
+
 ```bash
 cd mobile_guru
 flutter pub get
 
-# Android Emulator:
+# Buat dan start emulator di Android Studio > Device Manager.
+# Emulator Android API 36 Google APIs x86_64 sudah diuji.
+flutter devices
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 
-# Perangkat Android Fisik (ganti IP dengan IP lokal Wi-Fi laptop/server):
-flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000/api/v1
+# Buat APK release untuk uji coba/sideload:
+flutter build apk --release --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 ```
-Alamat server API juga bisa diubah langsung di aplikasi lewat tombol **Server** di layar Login atau tab **Profil & PIN**.
+APK dibuat di `mobile_guru/build/app/outputs/flutter-apk/app-release.apk`. Alamat `10.0.2.2` hanya berlaku dari Android Emulator; untuk HP fisik, ubah alamat melalui tombol **Server** pada layar Login.
+
+Untuk menguji di HP fisik melalui USB tanpa membuka backend ke Wi-Fi:
+1. Hubungkan HP dengan USB, aktifkan **USB debugging**, dan pastikan `flutter devices` mengenali perangkat.
+2. Jalankan `adb reverse tcp:8000 tcp:8000` (gunakan `adb.exe` dari folder Android SDK `platform-tools` jika `adb` belum ada di `PATH`).
+3. Pada layar Login aplikasi, tekan **Server** dan isi `http://127.0.0.1:8000/api/v1`. Biarkan USB tetap terhubung selama pengujian.
+
+Untuk koneksi HP melalui Wi-Fi yang tepercaya, ubah `BACKEND_HOST_BIND=127.0.0.1` menjadi `BACKEND_HOST_BIND=0.0.0.0` di `.env`, lalu jalankan `docker compose up -d --force-recreate backend` dari root repo. Izinkan koneksi TCP `8000` hanya pada jaringan **Private** jika Windows Firewall meminta izin. Hubungkan HP ke Wi-Fi yang sama dan isi alamat **Server** dengan `http://<IP-LAN-KOMPUTER>:8000/api/v1`. Jangan gunakan cara ini pada Wi-Fi publik atau meneruskan port backend ke Internet.
+
+Catatan: APK release tanpa `key.properties` memakai konfigurasi penandatanganan debug untuk uji coba/sideload; siapkan signing key produksi sebelum menerbitkan ke Play Store.
 
 ---
 
@@ -286,17 +319,22 @@ Secara default aplikasi berjalan dalam mode aman tanpa API key (`WHATSAPP_PROVID
 ## Menjalankan Pengujian Otomatis
 
 ```bash
-# 1. Backend (81 unit & integration tests di 11 berkas)
+# 1. Backend
 cd backend
 uv run pytest -v -W error
 
 # 2. Web Admin (TypeScript type-check, ESLint, production build)
-cd web_admin
-npx tsc --noEmit && npm run lint && npm run build
+cd ../web_admin
+npm ci
+npx tsc --noEmit
+npm run lint
+npm run build
 
-# 3. Mobile Guru (46 unit & widget tests di 5 berkas + static analyzer)
-cd mobile_guru
-flutter analyze && flutter test
+# 3. Mobile Guru (static analysis and unit/widget tests)
+cd ../mobile_guru
+flutter pub get
+flutter analyze
+flutter test
 ```
 
 ---
