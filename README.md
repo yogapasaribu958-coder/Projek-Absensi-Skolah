@@ -162,8 +162,8 @@ Dokumentasi interaktif Swagger tersedia otomatis di `http://localhost:8000/docs`
 
 ### 1. Clone Repositori & Siapkan Environment
 ```bash
-git clone https://github.com/nuby911/absen-ai-bot.git
-cd absen-ai-bot
+git clone https://github.com/yogapasaribu958-coder/Projek-Absensi-Sekolah.git
+cd Projek-Absensi-Sekolah
 ```
 
 Buat `.env` dari template hanya jika file tersebut belum ada:
